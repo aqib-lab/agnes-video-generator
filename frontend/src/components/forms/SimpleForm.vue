@@ -116,6 +116,8 @@ const isInfistarVideo = computed(() => appState.modelProviders.video === 'infist
 const isPaidModel = computed(() => vmCaps.isPaidTag(currentVideoModel.value) || isInfistarVideo.value)
 const modeOptions = computed(() => vmCaps.modeOptions(currentVideoModel.value))
 const durationOptions = computed(() => vmCaps.durationOptions(currentVideoModel.value))
+const longVideoDurations: number[] = [30, 40, 50]
+const canLongVideo = computed(() => isV25.value && !isInfistarVideo.value && video.mode === 'text')
 const ratioOptions = computed(() => vmCaps.ratioOptions(currentVideoModel.value))
 const sizeOptions = computed(() => vmCaps.sizeOptions(currentVideoModel.value))
 const pixelOptions = computed(() => vmCaps.pixelOptions(currentVideoModel.value))
@@ -212,6 +214,15 @@ watch(
     }
   },
   { immediate: true },
+)
+
+watch(
+  () => video.mode,
+  (mode) => {
+    if (mode !== 'text' && longVideoDurations.includes(Number(video.duration))) {
+      video.duration = String(preset.value.duration)
+    }
+  },
 )
 
 // v8.6：切到 Infistar 视频档时，默认分辨率用该网关的写法（小写 720p），
@@ -326,6 +337,11 @@ async function submitSimple() {
     buildForm: () => {
       const prompt = video.prompt.trim()
       if (!prompt) throw new Error(t('enterPrompt'))
+      const requestedDuration = Number(video.duration)
+      const longVideo = longVideoDurations.includes(requestedDuration)
+      if (longVideo && !canLongVideo.value) {
+        throw new Error(t('simpleLongVideoRequiresText'))
+      }
 
       // 模式 ↔ 素材一致性（前端先拦，后端同口径校验）
       const audioUrls = video.audioUrls.map((u) => u.trim()).filter(Boolean)
@@ -343,7 +359,8 @@ async function submitSimple() {
       form.append('prompt', prompt)
       // 2.5 系列模式映射：text→t2v / reference→i2v / keyframe→keyframes
       form.append('mode', isV25.value ? MODE_V25_TO_API[video.mode] || 't2v' : video.mode)
-      form.append('duration', video.duration)
+      form.append('duration', String(longVideo ? 10 : requestedDuration))
+      if (longVideo) form.append('long_video', 'true')
       if (isV25.value || isInfistarVideo.value) {
         // 比例 → 基准像素（Infistar 用于推导 ratio；2.5 系列同时用于比例）
         const [w, h] = vmCaps.ratioToWH(video.ratio, currentVideoModel.value)
@@ -528,9 +545,21 @@ async function submitImage() {
                 step="1"
                 class="field"
               />
+              <select v-else-if="canLongVideo" v-model="video.duration" class="field">
+                <optgroup :label="t('simpleShortClipLengths')">
+                  <option v-for="d in durationOptions" :key="d" :value="String(d)">{{ d }}s</option>
+                </optgroup>
+                <optgroup :label="t('simpleLongVideoLengths')">
+                  <option v-for="d in longVideoDurations" :key="d" :value="String(d)">{{ d }}s</option>
+                </optgroup>
+              </select>
               <select v-else v-model="video.duration" class="field">
                 <option v-for="d in durationOptions" :key="d" :value="String(d)">{{ d }}s</option>
               </select>
+              <p v-if="canLongVideo && longVideoDurations.includes(Number(video.duration))" class="hint mt-1.5">
+                {{ t('simpleLongVideoHint') }}
+                <span v-if="isPaidModel"> {{ t('simpleLongVideoPaidHint') }}</span>
+              </p>
             </div>
             <!-- 分辨率：Infistar 各模型口径不同，用自由输入；2.5 系列 比例 + 清晰度；旧模型像素档 -->
             <div v-if="isInfistarVideo">

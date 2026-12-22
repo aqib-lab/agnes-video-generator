@@ -536,6 +536,14 @@ CATALOG: Dict[str, Dict[str, str]] = {
         "zh": "视频生成完成",
         "en": "Video generation complete",
     },
+    "progress.simple.long_segment_completed": {
+        "zh": "已完成第 {current}/{total} 个视频片段",
+        "en": "Completed video clip {current} of {total}",
+    },
+    "progress.simple.long_concatenating": {
+        "zh": "正在拼接 {total} 个视频片段",
+        "en": "Joining {total} video clips",
+    },
     "progress.multi_scene.init": {
         "zh": "开始视频生成...",
         "en": "Starting video generation...",
@@ -968,6 +976,14 @@ CATALOG: Dict[str, Dict[str, str]] = {
     "validation.duration_invalid": {
         "zh": "duration 必须为 {options} 之一，当前: {current}",
         "en": "duration must be one of {options}, got: {current}",
+    },
+    "validation.long_video_invalid": {
+        "zh": "30/40/50 秒长视频仅支持 Agnes Video 2.5 文生视频模式",
+        "en": "30/40/50-second long videos require Agnes Video 2.5 text-to-video mode",
+    },
+    "validation.long_video_media_unsupported": {
+        "zh": "分段长视频暂不支持参考图、参考音频或首尾帧",
+        "en": "Segmented long videos do not support reference images, reference audio, or keyframes",
     },
     # v8.6：Infistar 视频时长/分辨率是各模型自由口径，只做范围与长度兜底
     "validation.duration_freeform_range": {

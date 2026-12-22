@@ -2,10 +2,28 @@
 
 ## Prerequisites
 
-- Python 3.10+
+- Python 3.10+ — required only for manual setup (Option A).
 - ffmpeg — required only for **manual setup** (Option A); the Docker (Option B) and npm (Option C) options bundle ffmpeg automatically, so no system ffmpeg install is needed there.
 
 That's it. No GPU, no large RAM, a regular laptop is all you need.
+
+## Option 0: Windows Installer (setup.exe)
+
+After a Windows package is published, download **AgnesVideoGenerator-Setup.exe** from the project's
+[GitHub Releases](https://github.com/lcy362/agnes-video-generator/releases) and run it. The installer
+creates a Start Menu shortcut (and an optional desktop shortcut).
+Launch it to start the local app and open `http://127.0.0.1:8765` in your browser.
+
+- Supported target: Windows 10/11, 64-bit.
+- Python and ffmpeg are bundled; no separate installation is needed.
+- The app runs on your PC, but AI generation still requires internet access and an Agnes API
+  key (or credentials for another configured provider).
+- Settings and generated files are kept in `%LOCALAPPDATA%\AgnesVideoGenerator`, separate from
+  the program. Uninstalling the app does not remove that user data.
+- Keep the console window open while using the app. Press Ctrl+C in that window to stop it.
+
+The Windows installer is built by GitHub Actions for tagged releases. A manually started workflow
+also makes the installer available as a downloadable workflow artifact.
 
 ## Option A: Manual Setup
 

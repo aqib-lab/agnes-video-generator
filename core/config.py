@@ -1882,6 +1882,8 @@ def width_height_to_aspect_ratio(width: int, height: int) -> str:
 
 # 2.5 系列时长档位（seconds 字符串 "4"–"12"）
 VIDEO_25_DURATIONS = [4, 5, 6, 8, 10, 12]
+SIMPLE_LONG_VIDEO_DURATIONS = [30, 40, 50]
+SIMPLE_LONG_VIDEO_SEGMENT_SECONDS = 10
 
 # 2.5 系列清晰度档位（官方文档 2026：720P / 1080P / 1K / 2K）
 # 历史坑：v6.2 曾把付费档写成 ``960P``，该值上游不存在（必 400），已在 v8.0 修正。

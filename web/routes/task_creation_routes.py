@@ -15,6 +15,8 @@ from PIL import Image
 
 from core.async_io import write_bytes
 from core.config import (
+    SIMPLE_LONG_VIDEO_DURATIONS,
+    SIMPLE_LONG_VIDEO_SEGMENT_SECONDS,
     SIMPLE_DEFAULT_PRESET,
     VIDEO_25_DURATIONS,
     api_key_missing_msg,
@@ -578,6 +580,7 @@ async def create_simple_task(
     prompt: str = Form(...),
     mode: str = Form(SIMPLE_DEFAULT_PRESET["mode"]),
     duration: int = Form(SIMPLE_DEFAULT_PRESET["duration"]),
+    long_video: bool = Form(False),
     video_width: int = Form(SIMPLE_DEFAULT_PRESET["video_width"]),
     video_height: int = Form(SIMPLE_DEFAULT_PRESET["video_height"]),
     seed: Optional[int] = Form(None),
@@ -600,14 +603,43 @@ async def create_simple_task(
     # v8.6：视频走 Infistar 时，时长/分辨率是模型各自的自由口径，不套 2.5 枚举。
     infistar_video = uses_infistar("video")
     video_model = get_selected_models()["video"]
+    if long_video and (
+        duration not in SIMPLE_LONG_VIDEO_DURATIONS
+        or mode != "t2v"
+        or infistar_video
+        or not video_model.startswith("agnes-video-2.5")
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail=translate("validation.long_video_invalid", None),
+        )
     _validate_simple_params(
-        mode, duration, prompt,
+        mode,
+        SIMPLE_LONG_VIDEO_SEGMENT_SECONDS if long_video else duration,
+        prompt,
         infistar_video=infistar_video, video_model=video_model,
     )
 
     ref_files, audio_urls = _resolve_simple_media(
         reference_images, extras.reference_audio_urls, video_model,
     )
+    if long_video and (
+        ref_files
+        or audio_urls
+        or any(
+            upload and upload.filename
+            for upload in (
+                first_frame_image,
+                last_frame_image,
+                extras.reference_image,
+                extras.end_frame_image,
+            )
+        )
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail=translate("validation.long_video_media_unsupported", None),
+        )
     # 官方模式互斥：keyframe 不允许 images/audios。
     # 注：i2v/keyframes 缺素材不在后端硬拒——旧 API 调用方（含历史测试/脚本）依赖
     # 「无图也能建任务」；「选了图生视频却没传图」的拦截放在前端表单，既保证正常
@@ -634,6 +666,7 @@ async def create_simple_task(
         prompt=prompt,
         mode=_SIMPLE_MODE_MAP.get(mode, VideoMode.T2V),
         duration=duration,
+        long_video=long_video,
         video_width=video_width,
         video_height=video_height,
         video_size=video_size,
