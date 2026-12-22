@@ -2,8 +2,6 @@ name: Windows Installer
 
 on:
   push:
-    branches:
-      - "build/windows-installer"
     tags:
       - "v*"
   workflow_dispatch:
