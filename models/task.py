@@ -373,7 +373,7 @@ class BaseTaskState(BaseModel):
 class SimpleVideoTask(BaseTaskState):
     """简单视频任务（类型 1）
 
-    用户直接输入 prompt，选择模式/时长/分辨率，调用 Agnes Video API 生成单个视频。
+    用户直接输入 prompt，选择模式/时长/分辨率，调用 Agnes Video API 生成视频。
     """
 
     task_type: Literal[TaskType.SIMPLE] = TaskType.SIMPLE
@@ -393,6 +393,9 @@ class SimpleVideoTask(BaseTaskState):
     # reference 模式：参考音频公开 URL（Flash ≤3 段）
     reference_audio_urls: List[str] = Field(default_factory=list)
     duration: int = 5
+    # v8.8: long text-to-video is composed from separate provider-length clips.
+    long_video: bool = False
+    segment_video_ids: List[str] = Field(default_factory=list)
     # v6.2：2.5 系列模型分辨率档位（官方 720P/1080P/1K/2K，默认 720P）
     video_size: str = "720P"
     seed: Optional[int] = None

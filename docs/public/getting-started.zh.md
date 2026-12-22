@@ -4,12 +4,26 @@
 
 ## 环境要求
 
-- Python 3.10+
+- Python 3.10+（仅手动部署方式 A 需要）
 - ffmpeg（视频拼接和音频处理用）
 
 就这些。不需要 GPU，不需要大内存，普通笔记本即可。
 
 > 说明：手动部署（方式 A）需要本机 ffmpeg；Docker（方式 B）和 npm（方式 C）已内置 ffmpeg，无需另行安装。
+
+## 方式 0：Windows 安装包（setup.exe）
+
+Windows 安装包发布后，可从项目的 [GitHub Releases](https://github.com/lcy362/agnes-video-generator/releases)
+下载 **AgnesVideoGenerator-Setup.exe** 并运行。安装程序会创建开始菜单快捷方式（桌面快捷方式可选）。
+启动后会运行本机服务，并在浏览器打开 `http://127.0.0.1:8765`。
+
+- 支持 Windows 10/11 64 位。
+- 已包含 Python 和 ffmpeg，无需另行安装。
+- 应用运行在本机；AI 生成仍需要互联网连接，以及 Agnes API Key（或其他已配置供应商的凭据）。
+- 设置和生成文件保存在 `%LOCALAPPDATA%\AgnesVideoGenerator`，与程序分开。卸载应用不会删除这些用户数据。
+- 使用期间请保持控制台窗口打开；在窗口按 Ctrl+C 可停止服务。
+
+Windows 安装包由 GitHub Actions 在发布版本标签时构建。手动运行工作流也会生成可下载的工作流产物。
 
 ## 方式 A：手动部署
 

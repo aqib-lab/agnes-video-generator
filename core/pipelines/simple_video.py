@@ -11,7 +11,12 @@ import traceback
 from typing import Callable, List, Optional
 
 from core.api.agnes_video import AgnesVideoAPI
-from core.config import DEFAULT_TEXT_MODEL
+from core.compositor.concatenator import VideoConcatenator
+from core.config import (
+    DEFAULT_TEXT_MODEL,
+    SIMPLE_LONG_VIDEO_DURATIONS,
+    SIMPLE_LONG_VIDEO_SEGMENT_SECONDS,
+)
 from core.pipelines import BasePipeline, PipelineShutdown
 from models.task import SimpleVideoTask, StepStatus, VideoMode
 from utils.network import (
@@ -141,6 +146,9 @@ class SimpleVideoPipeline(BasePipeline):
             logger.info("[Simple] Video already exists, skipping")
             return video_path
 
+        if self._state.long_video:
+            return await self._generate_long_video(video_path)
+
         resumed_path = await self._resume_saved_video(video_path)
         if resumed_path:
             return resumed_path
@@ -181,6 +189,95 @@ class SimpleVideoPipeline(BasePipeline):
         await video_output.save(video_path)
 
         await self._emit("video_gen", "completed", self._t("progress.simple.completed"), _PROGRESS_DONE)
+        return video_path
+
+    async def _generate_long_video(self, video_path: str) -> str:
+        """Generate 30/40/50-second text videos from resumable 10-second clips."""
+        target_duration = self._state.duration
+        if (
+            target_duration not in SIMPLE_LONG_VIDEO_DURATIONS
+            or self._state.mode != VideoMode.T2V
+        ):
+            raise ValueError("Invalid long-video task configuration")
+
+        segment_count = target_duration // SIMPLE_LONG_VIDEO_SEGMENT_SECONDS
+        segment_ids = list(self._state.segment_video_ids)
+        segment_ids.extend([""] * (segment_count - len(segment_ids)))
+        segment_paths = [
+            os.path.join(self.working_dir, f"segment_{index + 1}.mp4")
+            for index in range(segment_count)
+        ]
+
+        for index, segment_path in enumerate(segment_paths):
+            if os.path.isfile(segment_path) and os.path.getsize(segment_path) > 0:
+                continue
+
+            video_id = segment_ids[index]
+            if not video_id:
+                progress = _PROGRESS_SUBMIT + (
+                    (_PROGRESS_DONE - _PROGRESS_SUBMIT) * index / segment_count
+                )
+                await self._emit(
+                    "video_gen",
+                    "running",
+                    self._t("progress.simple.submitting", mode=self._state.mode),
+                    progress,
+                    {"current": index + 1, "total": segment_count},
+                )
+                video_id = await self.video_api.submit_video(
+                    prompt=self._build_full_prompt(),
+                    duration=SIMPLE_LONG_VIDEO_SEGMENT_SECONDS,
+                    width=self._state.video_width,
+                    height=self._state.video_height,
+                    seed=self._state.seed,
+                    negative_prompt=self._state.negative_prompt,
+                    video_size=getattr(self._state, "video_size", None) or "720P",
+                    resolution=getattr(self._state, "video_size", None) or None,
+                    progress_callback=self._submit_progress_callback("video_gen", progress),
+                )
+                segment_ids[index] = video_id
+                self._state.segment_video_ids = list(segment_ids)
+                self._state.video_id = video_id
+                self.task_manager.update_state(
+                    video_id=video_id,
+                    segment_video_ids=list(segment_ids),
+                )
+                self._save_task_json(
+                    self.working_dir,
+                    {"video_id": video_id, "segment_video_ids": segment_ids},
+                )
+
+            video_output = await self.video_api.wait_for_video(video_id)
+            await video_output.save(segment_path)
+            completed_progress = _PROGRESS_SUBMIT + (
+                (_PROGRESS_DONE - _PROGRESS_SUBMIT) * (index + 1) / segment_count
+            )
+            await self._emit(
+                "video_gen",
+                "running",
+                self._t(
+                    "progress.simple.long_segment_completed",
+                    current=index + 1,
+                    total=segment_count,
+                ),
+                completed_progress,
+                {"current": index + 1, "total": segment_count},
+            )
+
+        await self._emit(
+            "video_gen",
+            "running",
+            self._t("progress.simple.long_concatenating", total=segment_count),
+            _PROGRESS_DONE,
+            {"current": segment_count, "total": segment_count},
+        )
+        temporary_video_path = video_path + ".concat_tmp.mp4"
+        await asyncio.to_thread(
+            VideoConcatenator.concat_videos,
+            segment_paths,
+            temporary_video_path,
+        )
+        os.replace(temporary_video_path, video_path)
         return video_path
 
     async def _resume_saved_video(self, video_path: str) -> Optional[str]:

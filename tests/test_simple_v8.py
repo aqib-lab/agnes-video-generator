@@ -80,6 +80,8 @@ class TestPreset:
         assert state.first_frame_image == ""
         assert state.last_frame_image == ""
         assert state.reference_audio_urls == []
+        assert state.long_video is False
+        assert state.segment_video_ids == []
 
 
 # ═══════════════════════════════════════════════
@@ -290,6 +292,46 @@ def test_one_click_only_prompt(client, env):
     assert state.duration == 5
     assert (state.video_width, state.video_height) == (1280, 720)
     assert state.video_size == "720P"
+
+
+@pytest.mark.parametrize("duration", [30, 40, 50])
+def test_long_video_task_accepts_supported_targets(client, env, duration):
+    resp = client.post(
+        "/api/tasks/simple",
+        data={
+            "prompt": "A bird flying over a mountain",
+            "duration": str(duration),
+            "long_video": "true",
+        },
+    )
+    assert resp.status_code == 200
+    assert env["state"].long_video is True
+    assert env["state"].duration == duration
+
+
+def test_long_video_requires_agnes_25_text_mode(client, env):
+    response = client.post(
+        "/api/tasks/simple",
+        data={"prompt": "p", "mode": "i2v", "duration": "30", "long_video": "true"},
+    )
+    assert response.status_code == 422
+
+
+def test_long_video_rejects_unsupported_target(client, env):
+    response = client.post(
+        "/api/tasks/simple",
+        data={"prompt": "p", "duration": "31", "long_video": "true"},
+    )
+    assert response.status_code == 422
+
+
+def test_long_video_rejects_reference_media(client, env):
+    response = client.post(
+        "/api/tasks/simple",
+        data={"prompt": "p", "duration": "30", "long_video": "true"},
+        files=[("reference_images", _file("ref.png"))],
+    )
+    assert response.status_code == 422
 
 
 def test_multi_reference_images(client, env):
